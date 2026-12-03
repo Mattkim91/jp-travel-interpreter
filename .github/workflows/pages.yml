@@ -1,0 +1,66 @@
+# 여행 통역 사이트. 코드는 Mattkim91/jp-clinic-interpreter 에 있고, 여기서는 그것을 받아 여행판으로 빌드만 합니다.
+# 다시 배포하려면 이 저장소에 아무 커밋이나 푸시하세요(빈 커밋도 됨). 매일 새벽 3시(한국)에도 자동으로 다시 배포됩니다.
+name: Deploy 여행 통역
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the shared code
+        uses: actions/checkout@v4
+        with:
+          repository: Mattkim91/jp-clinic-interpreter
+          ref: main
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # A failing test stops the deployment; the site keeps the previous version.
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build:travel
+        env:
+          VITE_BASE: /jp-travel-interpreter/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-travel
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
